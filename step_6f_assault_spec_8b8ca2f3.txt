@@ -1,0 +1,236 @@
+### Important Guardrails Before Coding
+* **Incremental Update Only:** Do **not** overwrite or rebuild Steps 1–6E (relationship roster, decay tick, legacy counters, family tree, romance/children, friends/exes, pets, `Compliment`, `Conversation`, `Gift`, `Insult`, or `Spend Time`). Extend the existing universal human NPC interaction menu to add the `Assault` action.
+* **Scope Boundary (Step 6F Only):** Focus **only** on the `Assault` action, move/target selection, damage meter (`0–100%`) and lethality threshold, famous-fighter flavor lines, NPC object counterattacks, legal/school consequences, and the categorized `ASSAULT_CATALOG` datasets. Do not build full prison systems, court trials, or martial arts dojo training trees yet (hook into existing `is_incarcerated`, `health`, and `karma` flags).
+* **Entity & Location Restrictions:**
+  * Available on all living human NPC profiles when `player.age >= 5`, `player.is_incarcerated == false`, and **`npc.country == player.country`**.
+  * **Exclude from `Pet` profiles.**
+
+---
+
+### Why Step 6F (`Assault`) Exists
+`Assault` is the **high-risk physical conflict and lethality mechanic**. Unlike verbal hostility (`Insult`), `Assault` lets the player choose an opening strike and target area, calculates cumulative damage (`0–100%`), risks fatal outcomes (manslaughter/murder triggers), exposes the player to dangerous armed counterattacks, and carries severe legal or disciplinary consequences.
+
+---
+
+### Requirements to Add/Update in Step 6F:
+
+#### 1. Move & Target Selection Flow (`assaultNPC(npc)`)
+* **What to build/update:** When the player clicks `Assault` on an eligible NPC:
+  1. **Opening Strike Picker:** Present the player with a selectable choice of an **Attack Move** (from `ATTACK_MOVES`, filtered by weapon/ability availability—e.g., `"Shot"` requires a firearm, `"Blew Up"` requires a launcher; unarmed moves are always available) and a **Target Body Part** (filtered by `npc.gender` for `male_only` and `female_only` anatomical entries).
+  2. **Combo Narrative Generation:**
+     * Combine the player's chosen opening move/target with 1–2 follow-up procedural strikes into the feedback readout:
+       `"You [move1] [pronoun] [part1]! Then you [move2] [pronoun] [part2] and [move3] [pronoun] [part3]!"`
+     * **Famous Fighter Easter Egg (`~10%` roll, higher if player has martial arts training):** Replace one strike line with `"You went [Famous Fighter] on [pronoun] [body part]!"` (e.g., `"You went Bruce Lee on his forehead!"`).
+  3. **Damage Meter (`0–100%`):**
+     * Calculate total `damageDealt` (`0–100%`) weighted by move severity, target vulnerability (e.g., `Jugular`, `Brain`, `Spine`, `Groin` deal higher damage than `Toenail` or `Hair`), and `player.health` / martial arts skill.
+     * Display a visual **Damage Bar (`0–100%`)** in the result modal.
+     * **Lethality Threshold (`damageDealt >= 100%`):** If `damageDealt` reaches `100%`, the NPC dies (`npc.isAlive = false`), display `"He/She died from his/her injuries."`, log the death in the yearly journal, and escalate legal severity to homicide/manslaughter.
+  4. **Relationship & Karma Impact:**
+     * Immediately drop `npc.relationship` by **`-40` to `-100`** (usually floor to `0%`).
+     * Decrease `player.karma` (`-15` to `-40`, or `-60` if fatal).
+
+#### 2. NPC Counterattack & Armed Retaliation
+* **Retaliation Roll:** If the NPC survives (`damageDealt < 100%`), roll a counterattack chance based on `npc.craziness` and `npc.aggressiveness`:
+  * **Unarmed Counterattack:** NPC strikes back using `ATTACK_MOVES` + `BODY_PARTS`, dealing `5–25%` damage to `player.health`.
+  * **Armed Object Counterattack (`~35%` of retaliations):** NPC attacks the player using a random weapon/object from `ATTACK_OBJECTS` (e.g., `"Baseball Bat"`, `"Pepper Spray"`, `"Knife"`, `"Frying Pan"`, `"Shotgun"`), dealing heavy `player.health` damage (`15–65%`, with a small chance of player death if `player.health` drops to `0`).
+
+#### 3. Disciplinary & Legal Consequences
+* **School-Age (`player.age < 18`):**
+  * Roll for school/juvenile intervention (`~60%` base): triggers Principal's Office reprimand, suspension, expulsion, or juvenile detention if fatal/severe.
+* **Adult (`player.age >= 18`):**
+  * **Workplace Firing:** If `npc.category == 'CoWorker'` or `'Supervisor'`, immediately terminate the player's current job.
+  * **Police Arrest Roll (`~70%` base, `95%` if fatal):** Triggers police arrest (`player.is_incarcerated = true` or pending trial flag) and logs the criminal charge (`Assault` or `Manslaughter/Murder`).
+
+---
+
+### 4. Categorized `ASSAULT_CATALOG` Data Arrays
+*(Spelling normalized for display while preserving all original moves, gender-gated body parts, famous fighter references, and counterattack objects.)*
+
+#### A. `ATTACK_MOVES` (With Condition Tags)
+```json
+[
+  { "move": "Backhanded", "type": "unarmed" },
+  { "move": "Banged", "type": "unarmed" },
+  { "move": "Bashed", "type": "unarmed" },
+  { "move": "Beat", "type": "unarmed" },
+  { "move": "Bit", "type": "unarmed" },
+  { "move": "Blew Up", "type": "launcher_only" },
+  { "move": "Bopped", "type": "unarmed" },
+  { "move": "Bruised", "type": "unarmed" },
+  { "move": "Burst", "type": "unarmed" },
+  { "move": "Busted", "type": "unarmed" },
+  { "move": "Cracked", "type": "unarmed" },
+  { "move": "Cut", "type": "bladed_or_unarmed" },
+  { "move": "Detached", "type": "severe" },
+  { "move": "Flattened", "type": "unarmed" },
+  { "move": "Fractured", "type": "unarmed" },
+  { "move": "Grazed", "type": "unarmed" },
+  { "move": "Hit", "type": "unarmed" },
+  { "move": "Impaled", "type": "severe" },
+  { "move": "Inverted", "type": "severe" },
+  { "move": "Jammed", "type": "unarmed" },
+  { "move": "Kicked", "type": "unarmed" },
+  { "move": "Lacerated", "type": "unarmed" },
+  { "move": "Loosened", "type": "unarmed" },
+  { "move": "Mangled", "type": "severe" },
+  { "move": "Pierced", "type": "severe" },
+  { "move": "Pinched", "type": "unarmed" },
+  { "move": "Poached", "type": "unarmed" },
+  { "move": "Poked", "type": "unarmed" },
+  { "move": "Popped", "type": "unarmed" },
+  { "move": "Pounded", "type": "unarmed" },
+  { "move": "Punched", "type": "unarmed" },
+  { "move": "Punctured", "type": "severe" },
+  { "move": "Ripped", "type": "severe" },
+  { "move": "Scraped", "type": "unarmed" },
+  { "move": "Severed", "type": "severe" },
+  { "move": "Shot", "type": "gun_only" },
+  { "move": "Slapped", "type": "unarmed" },
+  { "move": "Sliced", "type": "bladed_or_unarmed" },
+  { "move": "Smacked", "type": "unarmed" },
+  { "move": "Spanked", "type": "unarmed" },
+  { "move": "Squashed", "type": "unarmed" },
+  { "move": "Squeezed", "type": "unarmed" },
+  { "move": "Stabbed", "type": "bladed_or_unarmed" },
+  { "move": "Stamped", "type": "unarmed" },
+  { "move": "Stretched", "type": "unarmed" },
+  { "move": "Trampled", "type": "unarmed" },
+  { "move": "Walloped", "type": "unarmed" },
+  { "move": "Whacked", "type": "unarmed" },
+  { "move": "Whipped", "type": "unarmed" }
+]
+```
+
+#### B. `BODY_PARTS` (Grouped by Gender Eligibility)
+```json
+{
+  "universal": [
+    "Anal Cavity",
+    "Ankle",
+    "Anus",
+    "Arm",
+    "Armpit",
+    "Back",
+    "Belly Button",
+    "Booty",
+    "Brain",
+    "Buttocks",
+    "Calf",
+    "Cheek",
+    "Chest",
+    "Chin",
+    "Coccyx",
+    "Ear",
+    "Elbow",
+    "Eyeball",
+    "Eyebrow",
+    "Eyelid",
+    "Face",
+    "Finger",
+    "Fist",
+    "Foot",
+    "Forehead",
+    "Hair",
+    "Heel",
+    "Hip",
+    "Jugular",
+    "Knee",
+    "Kneecap",
+    "Knuckle",
+    "Larynx",
+    "Lips",
+    "Mouth",
+    "Nipple",
+    "Nose",
+    "Nostril",
+    "Patella",
+    "Rectum",
+    "Rump",
+    "Scalp",
+    "Shin",
+    "Spleen",
+    "Spine",
+    "Stomach",
+    "Toenail",
+    "Tooth",
+    "Torso",
+    "Waist"
+  ],
+  "female_only": [
+    "Areola",
+    "Breast",
+    "Clitoris",
+    "Ovaries",
+    "Vagina"
+  ],
+  "male_only": [
+    "Adam's Apple",
+    "Penis",
+    "Scrotum",
+    "Testicle",
+    "Testicular Sack"
+  ]
+}
+```
+
+#### C. `FAMOUS_FIGHTERS` (Easter Egg Strike Lines)
+```json
+[
+  "Bruce Lee",
+  "Chuck Norris",
+  "Jackie Chan",
+  "Mike Tyson",
+  "Muhammad Ali",
+  "Conor McGregor",
+  "Ronda Rousey",
+  "Floyd Mayweather",
+  "Jean-Claude Van Damme",
+  "Jet Li"
+]
+```
+
+#### D. `ATTACK_OBJECTS` (NPC Counterattack Weapons & Improvised Items)
+```json
+[
+  "Assault Rifle",
+  "Automatic Rifle",
+  "Baton",
+  "Baseball Bat",
+  "Belt",
+  "Blowgun",
+  "Brass Knuckles",
+  "Canister of Mace",
+  "Cannon",
+  "Coffee Mug",
+  "Crossbow",
+  "Crucifix",
+  "Dagger",
+  "Frying Pan",
+  "Grenade Launcher",
+  "Guided Missile",
+  "Hatchet",
+  "Hunting Knife",
+  "Ice Pick",
+  "Knife",
+  "Knuckleduster",
+  "Laser Blaster",
+  "Lightsaber",
+  "Machine Gun",
+  "Molotov",
+  "Musket",
+  "Pen",
+  "Pepper Spray",
+  "Prosthetic Leg",
+  "Razor Blade",
+  "Revolver",
+  "Rolling Pin",
+  "Scissors",
+  "Scythe",
+  "Shotgun",
+  "Spear",
+  "Spiked Mace",
+  "Spoon",
+  "Switchblade",
+  "Sword"
+]
+```

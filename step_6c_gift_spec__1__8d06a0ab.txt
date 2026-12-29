@@ -1,0 +1,250 @@
+### Important Guardrails Before Coding
+* **Incremental Update Only:** Do **not** overwrite or rebuild Steps 1–6B (relationship roster, decay tick, legacy counters, family tree, romance/children, friends/exes, pets, `Compliment`, or `Conversation`). Extend our existing universal human NPC interaction menu to add the `Gift` action.
+* **Scope Boundary (Step 6C Only):** Focus **only** on the `Gift` action, the 7-item selection drawer, appreciation weighting logic, low-relationship rejection/HR complaints, and the categorized `GIFT_CATALOG` dataset. Do not build `Insult`, `Spend Time`, or `Assault` yet.
+* **Entity Restriction:** Available on all living human NPC profiles when `player.age >= 3` and `player.is_incarcerated == false` (also works on estranged/abandoned children to build relationship before reconnecting). **Exclude from `Pet` profiles.**
+
+---
+
+### Why Step 6C (`Gift`) Exists
+`Gift` acts as a strategic **money sink and high-reward relationship accelerator**. Unlike free actions (`Compliment`, `Conversation`), gifting lets players spend cash to rapidly repair or maximize affinity—while testing their social judgment by hiding terrible, insulting, or vulgar gag gifts alongside thoughtful or luxury presents.
+
+---
+
+### Requirements to Add/Update in Step 6C:
+
+#### 1. 7-Item Selection Flow (`openGiftMenu(npc)`)
+* **What to build/update:** When the player clicks `Gift` on an eligible NPC:
+  1. Randomly sample **7 distinct items** from `GIFT_CATALOG` (showing each item's `name` and `price`, or blocking items the player cannot afford if `player.bankBalance < item.price`).
+  2. When the player selects an item, deduct `item.price` from `player.bankBalance` (if `> 0`) and evaluate the NPC's **Appreciation Level (`0–100%`)**.
+  3. Display the item's `Appreciation` bar, apply the corresponding `relationship` delta, and log the gift in the yearly journal.
+
+#### 2. Appreciation Odds, Rejection & HR Complaint Rules
+* **Pre-Gift Rejection (`npc.relationship < 20`):**
+  * Before evaluating the item itself, roll a rejection check if `npc.relationship < 20`. When triggered, the NPC refuses the gift outright (`relationship` drops by `-3` to `-6`), **even if it is a luxury or high-tier item**.
+  * **Workplace HR Penalty:** If a gift to `npc.category == 'CoWorker'` is rejected or results in very low appreciation (`< 15%`), roll a chance for the co-worker to **report the player to HR** (triggering a workplace reprimand event or firing risk).
+* **Appreciation Calculation (`0–100%`):**
+  * **`VIP_PASS` Tier (`"VIP Membership Pass"` / `"VIP Boss Mode"`):** Always yields **`100%` Appreciation** (`+25` to `+40` `relationship`). If gifted to an unmarried `Lover` (`Age >= 18`), the partner **immediately proposes marriage** to the player!
+  * **`LUXURY` & `THOUGHTFUL` Tiers:** Base appreciation `65–100%` (weighted slightly by `npc.generosity`/`materialism`). High appreciation (`>= 60%`) grants `+12` to `+25` `relationship`.
+  * **`CHEAP_PLAIN` Tier (e.g., Can opener, Fake desktop cactus, One-ply toilet paper, Broom):** Base appreciation `5–35%`. Low appreciation (`< 30%`) lowers `relationship` by `-5` to `-12` and risks triggering an argument.
+  * **`VULGAR_GAG` Tier (e.g., Box of cockroaches, Stink bomb, Dead daisy, Penis enlargement pills, Used/adult novelty items):** Base appreciation `0–15%` (unless `npc.craziness > 85`, which gives a small chaotic chance they find it hilarious). Almost always lowers `relationship` by `-12` to `-25` and triggers an immediate argument.
+
+---
+
+### 3. Categorized `GIFT_CATALOG` Data Array
+*(Note: Branded meta-items have been generalized for our standalone simulation universe. Assign realistic price brackets per tier: `VIP_PASS` ($5–$15), `LUXURY` ($250–$5,000), `THOUGHTFUL` ($20–$200), `CHEAP_PLAIN` ($1–$15), and `VULGAR_GAG` ($5–$50).)*
+
+#### A. `VIP_PASS` (Guaranteed 100% Appreciation + Instant Lover Proposal)
+```json
+[
+  "VIP Citizenship Pass",
+  "VIP Boss Mode Pass"
+]
+```
+
+#### B. `LUXURY` (High Price, High Appreciation Odds)
+```json
+[
+  "Beats headphones",
+  "Bose Bluetooth speaker",
+  "Bottle of Burberry perfume",
+  "Bottle of champagne",
+  "Bottle of Cristal",
+  "Bottle of Dom Perignon",
+  "Bottle of Versace cologne",
+  "Box of Cuban cigars",
+  "Coach sunglasses",
+  "Cryotherapy session",
+  "Dell Chromebook laptop",
+  "Diamond earrings",
+  "DJI drone",
+  "Dozen red roses",
+  "Dyson vacuum",
+  "Electronic drum kit",
+  "Fossil watch",
+  "Gold ring",
+  "Italian leather sofa",
+  "Michael Kors belt",
+  "Molekule air purifier",
+  "Nintendo Switch",
+  "NordicTrack treadmill",
+  "Paddleboard",
+  "Patagonia jacket",
+  "Pool table",
+  "Portable movie projector",
+  "Ralph Lauren wallet",
+  "Roomba vacuum",
+  "Samsung smart TV",
+  "Sonos One smart speakers",
+  "Vitamix blender",
+  "Xbox One S"
+]
+```
+
+#### C. `THOUGHTFUL` (Mid-Tier Everyday, Hobby & Personal Care Gifts)
+```json
+[
+  "18-piece knife set",
+  "50,000-piece puzzle",
+  "Amazon Fire tablet",
+  "Amazon Fire TV stick",
+  "Anti-aging cream",
+  "Bamboo underwear",
+  "Bidet toilet seat",
+  "Blocks",
+  "Bottle of rum",
+  "Bottle of scotch",
+  "Bottle of tequila",
+  "Bottle of vodka",
+  "Bottle of whiskey",
+  "Bottle of wine",
+  "Bouquet of chrysanthemums",
+  "Bouquet of tulips",
+  "Bouquet of wildflowers",
+  "Box of chocolates",
+  "Braun electric razor",
+  "Brookstone back massager",
+  "Bunch of pansies",
+  "Camping tent",
+  "Canon binoculars",
+  "CBD oil",
+  "Char-Broil grill",
+  "Chia Pet",
+  "Compression eye mask",
+  "Cooking apron",
+  "Cooling eye mask",
+  "Corkscrew",
+  "Craftsman screwdriver set",
+  "Craftsman jigsaw",
+  "Crocs sandals",
+  "Dartboard",
+  "Dead Sea bath salts",
+  "DeWalt blower",
+  "Earmuffs",
+  "Echo Dot",
+  "Electric blanket",
+  "Electric toothbrush",
+  "Fabric steamer",
+  "Fitbit",
+  "Flask",
+  "Foot hammock",
+  "French press coffee maker",
+  "Fruit basket",
+  "Fuji instant camera",
+  "Garden gnome",
+  "George Foreman grill",
+  "Globe",
+  "Google Home Mini",
+  "Gym membership",
+  "Hair dye kit",
+  "Hard Rock t-shirt",
+  "Harry Potter puzzle",
+  "Hot dog machine",
+  "Instant Pot",
+  "Jumanji DVD case",
+  "Jurassic Park DVD",
+  "Keurig coffee maker",
+  "Kitten calendar",
+  "Knee pads",
+  "Levi's jean jacket",
+  "Lululemon tights",
+  "Lush bath set",
+  "Magnifying glass",
+  "Manicure set",
+  "Memory foam pillow",
+  "Mini zen garden",
+  "Monopoly game",
+  "Nalgene water bottle",
+  "Nest thermostat",
+  "NutriBullet blender",
+  "Oil diffuser",
+  "Omaha Steaks package",
+  "Pair of Wranglers",
+  "Personalized bathrobe",
+  "Phone charger",
+  "Popcorn machine",
+  "Puppy calendar",
+  "Rabbit's foot",
+  "Rainbow keychain",
+  "Rainbow t-shirt",
+  "Reading glasses",
+  "Revlon hair dryer",
+  "Ring video doorbell",
+  "Romance novel",
+  "Ryobi drill",
+  "Scarf",
+  "Scented candle",
+  "Schwinn bicycle",
+  "Self-help book",
+  "Sewing kit",
+  "Smart yoga mat",
+  "Soccer ball",
+  "Spice kit",
+  "Stanley toolbox",
+  "Star Wars onesie",
+  "Starbucks gift card",
+  "Stress ball",
+  "Teapot",
+  "Teeth whitening kit",
+  "Two-piece pajama set",
+  "Vase of orchids",
+  "Visa gift card",
+  "White noise machine",
+  "Wine decanter",
+  "Wool sweater",
+  "Wreath of assorted flowers",
+  "Wrinkle cream",
+  "Logo hoodie"
+]
+```
+
+#### D. `CHEAP_PLAIN` (Low-Effort / Mundane Items — Usually Low Appreciation)
+```json
+[
+  "Altoids",
+  "Ashtray",
+  "Bathroom scale",
+  "Broom",
+  "Can opener",
+  "Fake desktop cactus",
+  "Fly swatter",
+  "Jar of mouthwash",
+  "Key chain",
+  "Nose trimmer",
+  "Odor-Eaters insoles",
+  "One-ply toilet paper",
+  "Onion goggles",
+  "Pill organizer",
+  "Rechargeable battery set",
+  "ShamWow set",
+  "Shake Weight",
+  "Shape sorter",
+  "Single carnation",
+  "Single red rose",
+  "SlimFast shake mix",
+  "Soap dish",
+  "Socks",
+  "Squatty Potty",
+  "Toothbrush",
+  "Wilting sunflower"
+]
+```
+
+#### E. `VULGAR_GAG` (Offensive, Gross, Creepy, or Suggestive — Triggers Anger/Arguments)
+```json
+[
+  "Box of cockroaches",
+  "Clown nose",
+  "Dead daisy",
+  "Hair regrowth product",
+  "Hitachi Magic Wand",
+  "Human skull",
+  "Penis enlargement pills",
+  "Pimple popping toy",
+  "Shrunken head",
+  "Snugger fit condoms",
+  "Stink bomb",
+  "Switchblade knife",
+  "Taxidermized deer",
+  "Yodeling pickle toy"
+]
+```

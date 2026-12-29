@@ -1,0 +1,202 @@
+### Important Guardrails Before Coding
+* **Incremental Update Only:** Do **not** overwrite or rebuild Steps 1–6C (relationship roster, decay tick, legacy counters, family tree, romance/children, friends/exes, pets, `Compliment`, `Conversation`, or `Gift`). Extend the existing universal human NPC interaction menu to add the `Insult` action.
+* **Scope Boundary (Step 6D Only):** Focus **only** on the player-initiated `Insult` action, NPC retaliation/assault rolls, random incoming NPC insults (targeting the player or a relative), the `"Skeezy"` achievement trigger, and the categorized `INSULT_CATALOG` dataset. Do not build `Spend Time` or standalone `Assault` menus yet (though `Insult` retaliation may invoke a lightweight physical confrontation roll).
+* **Entity Restriction:** Available on all living human NPC profiles when `player.age >= 3` and `player.is_incarcerated == false`. **Exclude from `Pet` profiles.**
+
+---
+
+### Why Step 6D (`Insult`) Exists
+`Insult` serves as a **deliberate relationship-sabotage tool and conflict catalyst**. Unlike `Gift`, `Compliment`, or `Conversation`, it intentionally tanks affinity, provokes hostile reactions or physical fights, creates dynamic defensive scenarios when relatives are targeted, and enables achievement hunting (specifically `"Skeezy"`).
+
+---
+
+### Requirements to Add/Update in Step 6D:
+
+#### 1. Player-Initiated Insult Flow (`insultNPC(npc)`)
+* **What to build/update:** When the player clicks `Insult` on an eligible NPC:
+  1. Randomly select an insult string from `INSULT_CATALOG` (formatted naturally based on whether it is a noun phrase like `"a birdbrain"` or an adjective like `"trashy"`).
+  2. Immediately reduce `npc.relationship` by **`-15` to `-35`** (scaled slightly by `npc.craziness` or `npc.sensitivity`).
+  3. **Workplace HR Escalation:** If `npc.category == 'CoWorker'` or `'Supervisor'`, roll a chance for the NPC to **report the player to HR** (triggering a formal reprimand or termination event).
+  4. **NPC Retaliation Roll:** Evaluate `npc.craziness` and `npc.aggressiveness` to determine the NPC's immediate reaction:
+     * **Ignore / Walk Away (`~40%` base):** The NPC glares or walks off; log the insult in the yearly journal.
+     * **Counter-Insult (`~40%` base):** The NPC insults the player back using a random entry from `INSULT_CATALOG` (triggering the `"Skeezy"` achievement check and an extra `-5` to `-10` relationship drop).
+     * **Physical Assault (`~20%` base, higher if `npc.craziness > 75`):** The NPC attacks the player (inflicting minor-to-moderate `health` damage and logging an assault incident).
+
+#### 2. Random Incoming Insult Events (Yearly / Activity Tick)
+* **Direct Player Insult Event:**
+  * During yearly aging or random social encounters, an NPC (acquaintance, classmate, co-worker, or stranger) may randomly insult the player using an entry from `INSULT_CATALOG`.
+  * **Achievement Check (`"Skeezy"`):** Whenever an NPC calls the player `"Skeezy"` (either randomly or as a counter-insult), immediately unlock the **`Skeezy`** achievement if not already earned.
+  * **Player Response Choices:**
+    1. **Insult Them Back:** Fires a random counter-insult from `INSULT_CATALOG`, drops `relationship` by `-15` to `-30`, and rolls for NPC counter-assault.
+    2. **Forgive Them:** Maintains or slightly boosts `karma`, leaves `relationship` unchanged (or `-2`), and resolves the event peacefully.
+    3. **Assault Them:** Initiates a physical attack against the NPC (risking injury, police arrest/incarceration if `player.age >= 18`, or school suspension if `player.age < 18`).
+* **Relative Insulted Event:**
+  * Random event where a third-party NPC insults one of the player's living relatives (e.g., sibling, parent, child, or partner).
+  * **Player Response Choices:**
+    1. **Defend Relative (Insult Offender):** Drops `relationship` with the offender (`-20`), boosts `relationship` with the defended relative (`+10` to `+20`), and rolls for offender retaliation.
+    2. **Attack Offender:** Triggers a physical fight to defend the relative (`+15` to `+25` relative affinity, high arrest/injury risk).
+    3. **Ignore / Stay Out of It:** Avoids conflict risk, but drops `relationship` with the insulted relative (`-10` to `-20`).
+
+---
+
+### 3. Categorized `INSULT_CATALOG` Data Array
+*(Split into `NOUN_PHRASES`—which take `"You called [Name] [insult]"`—and `ADJECTIVES`—which take `"You called [Name] [insult]"` without an article—plus an optional `mature` flag so you can filter strong profanity/slurs when `player.age < 12` or if you want a clean-mode toggle.)*
+
+#### A. `NOUN_PHRASES` (Articles Included: `"a..."` / `"an..."`)
+```json
+[
+  "a 539",
+  "a bang hole",
+  "a bastard",
+  "a bedwetter",
+  "a birdbrain",
+  "a bitch",
+  "a biznatch",
+  "a biznitch",
+  "a blockhead",
+  "a bung hole",
+  "a buttface",
+  "a chickenhead",
+  "a chump",
+  "a cockalorum",
+  "a cocksucker",
+  "a coward",
+  "a cretin",
+  "a crow-toed slut",
+  "a c*nt",
+  "a dickhead",
+  "a dimwit",
+  "a dillhole",
+  "a dingbat",
+  "a dingleberry",
+  "a dipstick",
+  "a dork",
+  "a douchebag",
+  "a douchelord",
+  "a douche canoe",
+  "a douche nozzle",
+  "a driggle-draggle",
+  "a dumbass",
+  "a dummy",
+  "a dunce",
+  "a fatass",
+  "a floozie",
+  "a freak",
+  "a gas factory",
+  "a goblin",
+  "a hag",
+  "a hoe",
+  "a hoebag",
+  "a hoochie",
+  "a jerk",
+  "a jumpoff",
+  "a knuckle dragger",
+  "a lamebrain",
+  "a lint licker",
+  "a loner",
+  "a loser",
+  "a maniac",
+  "a moron",
+  "a mouth-breather",
+  "a nerd",
+  "a nimrod",
+  "a penis face",
+  "a peon",
+  "a philistine",
+  "a pig",
+  "a pleb",
+  "a pumpkinhead",
+  "a punk",
+  "a pussy",
+  "a putz",
+  "a r*tard",
+  "a rumpleforeskin",
+  "a sausage jockey",
+  "a sausage shark",
+  "a scallywag",
+  "a schmuck",
+  "a shithole",
+  "a simpleton",
+  "a sleazeball",
+  "a sloot",
+  "a slut",
+  "a snake",
+  "a snollygoster",
+  "a sucker",
+  "a tart",
+  "a tool",
+  "a tramp",
+  "a triple-chin",
+  "a troublemaker",
+  "a turd burglar",
+  "a twat",
+  "a twit",
+  "a villain",
+  "a vulture",
+  "a wack-ass sucka",
+  "a wanker",
+  "a weasel",
+  "a wench",
+  "a weirdo",
+  "a whore",
+  "an abomination to mankind",
+  "an airhead",
+  "an ass clown",
+  "an ass face",
+  "an ass hat",
+  "an asshole",
+  "an idiot",
+  "an imbecile",
+  "an inbreeder",
+  "an ingrate"
+]
+```
+
+#### B. `ADJECTIVES` (Standalone Descriptors)
+```json
+[
+  "awful",
+  "bitchy",
+  "brainless",
+  "careless",
+  "cheap",
+  "daft",
+  "douchey",
+  "dumb",
+  "evil",
+  "fatty",
+  "foolhardy",
+  "mediocre at best",
+  "mentally defective",
+  "nasty",
+  "numbnuts",
+  "obtuse",
+  "psycho",
+  "putrid",
+  "rancid",
+  "ratchet",
+  "r*tarded",
+  "skank",
+  "skeezy",
+  "slutty",
+  "smelly",
+  "stinky",
+  "stupid",
+  "trashy",
+  "troglodyte",
+  "weak",
+  "weaksauce"
+]
+```
+
+#### C. `ACHIEVEMENT_HOOKS`
+```json
+{
+  "skeezy_achievement": {
+    "id": "ACH_SKEEZY",
+    "triggerPhrase": "skeezy",
+    "condition": "npc_insults_player",
+    "description": "Get called 'Skeezy' by another person."
+  }
+}
+```
